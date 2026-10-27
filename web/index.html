@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MiMo Voice 设置</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #17202a; background: #eef1f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #18252f; color: white; padding: 18px 24px; }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: 0; }
+    main { width: min(760px, calc(100% - 32px)); margin: 28px auto; }
+    section { background: white; border: 1px solid #d8dee4; border-radius: 8px; margin-bottom: 18px; padding: 20px; }
+    h2 { font-size: 16px; margin: 0 0 16px; letter-spacing: 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    label { display: grid; gap: 6px; color: #46515a; font-size: 13px; }
+    input, select { width: 100%; min-height: 38px; border: 1px solid #bcc6ce; border-radius: 5px; padding: 8px 10px; background: white; color: #17202a; font: inherit; }
+    input:focus, select:focus { border-color: #087ea4; outline: 2px solid #b9e4f2; }
+    .full { grid-column: 1 / -1; }
+    .actions { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    button { min-height: 38px; border: 0; border-radius: 5px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
+    #save { background: #087ea4; color: white; }
+    #add { background: #e7ecef; color: #26343e; }
+    #delete { background: transparent; color: #a52a2a; padding-inline: 8px; }
+    #status { font-size: 13px; color: #19733d; min-height: 20px; }
+    @media (max-width: 580px) { .grid { grid-template-columns: 1fr; } .full { grid-column: auto; } main { margin-top: 16px; } }
+  </style>
+</head>
+<body>
+<header><h1>MiMo Voice 设置</h1></header>
+<main>
+  <section>
+    <h2>语音输入</h2>
+    <div class="grid">
+      <label>快捷键<input value="右 Alt（按住说话）" disabled></label>
+      <label>最长录音秒数<input id="maxRecord" type="number" min="1" max="300"></label>
+      <label>识别语言<select id="language"><option value="auto">自动</option><option value="zh">中文</option><option value="en">英文</option></select></label>
+      <label>当前供应商<select id="active"></select></label>
+    </div>
+  </section>
+  <section>
+    <h2>开机启动</h2>
+    <div class="grid">
+      <label class="full"><input id="startWithWindows" type="checkbox" style="width:auto;min-height:0;height:18px;margin-right:8px;vertical-align:middle">登录 Windows 后自动启动（写入当前用户 Run 项）</label>
+      <label>启动延迟（秒，仅登录启动时生效）<input id="startupDelay" type="number" min="0" max="300"></label>
+      <label>日志大小上限（MB）<input id="logMaxMB" type="number" min="1" max="100"></label>
+      <label>日志保留份数<input id="logMaxFiles" type="number" min="1" max="20"></label>
+    </div>
+  </section>
+  <section>
+    <div class="actions"><h2>供应商</h2><div><button id="delete" type="button">删除</button><button id="add" type="button">新增供应商</button></div></div>
+    <div class="grid">
+      <label>名称<input id="name" autocomplete="off"></label>
+      <label>协议<select id="type"><option value="chat_completions">Chat Completions（MiMo）</option><option value="audio_transcriptions">Audio Transcriptions（Whisper 兼容）</option><option value="sync_transcribe">Sync Transcribe（腾讯混元 Hy ASR）</option></select></label>
+      <label class="full">Base URL<input id="baseUrl" placeholder="https://api.example.com/v1" spellcheck="false"></label>
+      <label class="full">API Key<input id="apiKey" type="password" autocomplete="off"></label>
+      <label class="full">模型<input id="model" autocomplete="off"></label>
+    </div>
+  </section>
+  <div class="actions"><span id="status"></span><button id="save" type="button">保存设置</button></div>
+</main>
+<script>
+let cfg;
+const $ = id => document.getElementById(id);
+const fields = ['name','type','baseUrl','apiKey','model'];
+function currentIndex() { return Math.max(0, cfg.providers.findIndex(p => p.name === $('active').value)); }
+function syncProvider() {
+  if (!cfg.providers.length) return;
+  const p = cfg.providers[currentIndex()];
+  $('name').value = p.name; $('type').value = p.type; $('baseUrl').value = p.base_url; $('apiKey').value = p.api_key; $('model').value = p.model;
+}
+function readProvider() {
+  if (!cfg.providers.length) return;
+  cfg.providers[currentIndex()] = { name: $('name').value.trim(), type: $('type').value, base_url: $('baseUrl').value.trim().replace(/\/$/, ''), api_key: $('apiKey').value.trim(), model: $('model').value.trim() };
+}
+function refreshActive(selected) {
+  $('active').replaceChildren(...cfg.providers.map(p => new Option(p.name, p.name)));
+  $('active').value = selected || cfg.active_provider || cfg.providers[0]?.name || '';
+}
+$('active').onchange = () => { syncProvider(); };
+$('add').onclick = () => {
+  readProvider();
+  let n = 1, name = 'provider'; while (cfg.providers.some(p => p.name === name)) name = 'provider-' + n++;
+  cfg.providers.push({name, type:'chat_completions', base_url:'', api_key:'', model:''}); refreshActive(name); syncProvider();
+};
+$('delete').onclick = () => {
+  if (cfg.providers.length <= 1) { $('status').textContent = '至少保留一个供应商'; return; }
+  const i = currentIndex(); cfg.providers.splice(i, 1); refreshActive(cfg.providers[0].name); syncProvider();
+};
+$('save').onclick = async () => {
+  readProvider(); cfg.max_record_sec = Number($('maxRecord').value); cfg.language = $('language').value; cfg.active_provider = $('active').value; cfg.start_with_windows = $('startWithWindows').checked; cfg.startup_delay_sec = Number($('startupDelay').value); cfg.log_max_mb = Number($('logMaxMB').value); cfg.log_max_files = Number($('logMaxFiles').value);
+  const names = new Set(cfg.providers.map(p => p.name));
+  if (names.size !== cfg.providers.length || cfg.providers.some(p => !p.name || !p.base_url || !p.model)) { $('status').textContent = '名称不能重复，名称、Base URL 和模型不能为空'; return; }
+  const response = await fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg)});
+  $('status').textContent = response.ok ? '已保存，立即生效' : '保存失败：' + await response.text();
+  if (response.ok) { refreshActive(cfg.active_provider); }
+};
+(async () => {
+  cfg = await fetch('/api/config').then(r => r.json()); $('maxRecord').value = cfg.max_record_sec; $('language').value = cfg.language; $('startWithWindows').checked = !!cfg.start_with_windows; $('startupDelay').value = cfg.startup_delay_sec; $('logMaxMB').value = cfg.log_max_mb; $('logMaxFiles').value = cfg.log_max_files; refreshActive(); syncProvider();
+})().catch(e => $('status').textContent = '加载失败：' + e.message);
+</script>
+</body>
+</html>
