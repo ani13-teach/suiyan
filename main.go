@@ -20,6 +20,7 @@ import (
 	"mimo-voice/config"
 	"mimo-voice/hook"
 	"mimo-voice/injector"
+	"mimo-voice/overlay"
 	"mimo-voice/recorder"
 	"mimo-voice/singleinstance"
 	"mimo-voice/state"
@@ -152,6 +153,12 @@ func main() {
 
 	// 常驻采集：WASAPI 优先，WinMM 回退，设备失效自动重建
 	rec := recorder.New()
+	recordingUI, overlayErr := overlay.Open(ctx, rec.Level)
+	if overlayErr != nil {
+		log.Printf("overlay: %v", overlayErr)
+	} else {
+		defer recordingUI.Close()
+	}
 	rec.SetStateCallback(func(s recorder.State) {
 		if s.Ready {
 			phase.Set(state.Ready, s.Backend)
@@ -180,7 +187,7 @@ func main() {
 	events := make(chan hook.Event, 8)
 	go runHookLoop(ctx, events, statusTray)
 
-	go runInputLoop(ctx, rec, store, events, statusTray)
+	go runInputLoop(ctx, rec, store, events, statusTray, recordingUI)
 
 	log.Printf("start: ready")
 	if err := statusTray.Run(ctx); err != nil {
@@ -242,7 +249,10 @@ func runHookLoop(ctx context.Context, events chan<- hook.Event, status *tray.Tra
 //     不存在 Stop 与下一次 Start 的异步竞态；
 //   - 预热期间按住的按键不会产生空录音，也不会误停下一次；
 //   - 超长录音由循环内定时器强制结束。
-func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Store, events <-chan hook.Event, status *tray.Tray) {
+func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Store, events <-chan hook.Event, status *tray.Tray, recordingUI *overlay.Window) {
+	if recordingUI != nil {
+		defer recordingUI.Hide()
+	}
 	client := asr.NewClient()
 	mode := recIdle
 	var timer *time.Timer
@@ -264,6 +274,9 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 			if mode == recRecording {
 				mode = recIdle
 				stopTimer()
+				if recordingUI != nil {
+					recordingUI.Hide()
+				}
 				audio, stopErr := rec.Stop()
 				go transcribe(audio, stopErr, client, store, status)
 			}
@@ -289,6 +302,9 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 				timer = time.NewTimer(delay)
 				timerC = timer.C
 				status.SetStatus("正在录音")
+				if recordingUI != nil {
+					recordingUI.Show()
+				}
 				beep(900, 70) // 开始录音反馈
 				continue
 			}
@@ -298,6 +314,9 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 			}
 			stopTimer()
 			mode = recIdle
+			if recordingUI != nil {
+				recordingUI.Hide()
+			}
 			audio, stopErr := rec.Stop()
 			go transcribe(audio, stopErr, client, store, status)
 		}

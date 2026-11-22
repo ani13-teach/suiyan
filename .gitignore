@@ -18,3 +18,4 @@ coverage.out
 /.cache/
 /.idea/
 /.vscode/
+/output/
