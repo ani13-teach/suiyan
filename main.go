@@ -14,18 +14,18 @@ import (
 	"syscall"
 	"time"
 
-	"mimo-voice/applog"
-	"mimo-voice/asr"
-	"mimo-voice/autostart"
-	"mimo-voice/config"
-	"mimo-voice/hook"
-	"mimo-voice/injector"
-	"mimo-voice/overlay"
-	"mimo-voice/recorder"
-	"mimo-voice/singleinstance"
-	"mimo-voice/state"
-	"mimo-voice/tray"
-	"mimo-voice/web"
+	"suiyan/applog"
+	"suiyan/asr"
+	"suiyan/autostart"
+	"suiyan/config"
+	"suiyan/hook"
+	"suiyan/injector"
+	"suiyan/overlay"
+	"suiyan/recorder"
+	"suiyan/singleinstance"
+	"suiyan/state"
+	"suiyan/tray"
+	"suiyan/web"
 )
 
 var beepProc = syscall.NewLazyDLL("kernel32.dll").NewProc("Beep")
@@ -81,7 +81,7 @@ func main() {
 	cfg := store.Get()
 
 	// 日志：按大小轮转 + 密钥脱敏 + 长行截断
-	logWriter, err := applog.New(filepath.Join(root, "mimo-voice.log"), cfg.LogMaxMB, cfg.LogMaxFiles)
+	logWriter, err := applog.New(filepath.Join(root, "suiyan.log"), cfg.LogMaxMB, cfg.LogMaxFiles)
 	if err != nil {
 		log.Printf("applog: %v（使用默认日志）", err)
 	} else {
@@ -116,7 +116,7 @@ func main() {
 	defer inst.Release()
 	log.Printf("start: single instance acquired")
 
-	// 保持配置与 HKCU Run 一致（仅本应用写入的 MimoVoice 值）
+	// 保持配置与 HKCU Run 一致，并迁移本应用的旧启动项。
 	if cfg.StartWithWindows {
 		if err := autostart.Apply(exe, true); err != nil {
 			log.Printf("autostart apply: %v", err)

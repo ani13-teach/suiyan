@@ -3,10 +3,10 @@
     "#1": {
       "0409": {
         "identity": {
-          "name": "MiMoVoice",
-          "version": "2.0.0.0"
+          "name": "Suiyan",
+          "version": "2.0.1.0"
         },
-        "description": "MiMo Voice - 按住说话语音输入",
+        "description": "随言 Suiyan - 按住说话语音输入",
         "minimum-os": "win7",
         "execution-level": "as invoker",
         "ui-access": false,
@@ -28,22 +28,22 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "2.0.0.0",
-          "product_version": "2.0.0.0"
+          "file_version": "2.0.1.0",
+          "product_version": "2.0.1.0"
         },
         "info": {
           "0409": {
             "Comments": "",
-            "CompanyName": "MiMo Voice",
-            "FileDescription": "MiMo Voice 语音输入（按住右 Alt 说话）",
-            "FileVersion": "2.0.0.0",
-            "InternalName": "mimo-voice",
+            "CompanyName": "随言 Suiyan",
+            "FileDescription": "随言 Suiyan 语音输入（按住右 Alt 说话）",
+            "FileVersion": "2.0.1.0",
+            "InternalName": "suiyan",
             "LegalCopyright": "",
             "LegalTrademarks": "",
-            "OriginalFilename": "mimo-voice.exe",
+            "OriginalFilename": "suiyan.exe",
             "PrivateBuild": "",
-            "ProductName": "MiMo Voice",
-            "ProductVersion": "2.0.0.0",
+            "ProductName": "随言 Suiyan",
+            "ProductVersion": "2.0.1.0",
             "SpecialBuild": ""
           }
         }

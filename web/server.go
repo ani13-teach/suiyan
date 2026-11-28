@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"time"
 
-	"mimo-voice/config"
+	"suiyan/config"
 )
 
 //go:embed index.html

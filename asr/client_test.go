@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"mimo-voice/config"
+	"suiyan/config"
 )
 
 func testProvider(srv *httptest.Server) config.Provider {

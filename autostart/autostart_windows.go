@@ -23,25 +23,42 @@ var (
 )
 
 const (
-	runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
-	valueName  = "MimoVoice"
-	regSz      = 1
-	keyRead    = 0x20019
-	keyWrite   = 0x20006
+	runKeyPath      = `Software\Microsoft\Windows\CurrentVersion\Run`
+	valueName       = "Suiyan"
+	legacyValueName = "MimoVoice"
+	regSz           = 1
+	keyRead         = 0x20019
+	keyWrite        = 0x20006
 )
 
 // Apply 写入或删除 HKCU Run 项。exePath 含空格时用引号包裹，
 // 并附加 --autostart 参数（普通启动不延迟，仅登录启动时按配置延迟）。
 func Apply(exePath string, enabled bool) error {
 	if !enabled {
-		return remove()
+		return updateValues("", false, set, removeValue)
 	}
 	abs, err := filepath.Abs(exePath)
 	if err != nil {
 		return err
 	}
 	value := fmt.Sprintf("\"%s\" --autostart", abs)
-	return set(value)
+	return updateValues(value, true, set, removeValue)
+}
+
+// 先写入新启动项，再移除旧名称，避免写入失败时丢失原启动配置。
+func updateValues(value string, enabled bool, write func(string) error, remove func(string) error) error {
+	if enabled {
+		if err := write(value); err != nil {
+			return err
+		}
+		return remove(legacyValueName)
+	}
+	for _, name := range []string{valueName, legacyValueName} {
+		if err := remove(name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func set(value string) error {
@@ -79,7 +96,7 @@ func set(value string) error {
 	return nil
 }
 
-func remove() error {
+func removeValue(valueName string) error {
 	subKey, err := syscall.UTF16PtrFromString(runKeyPath)
 	if err != nil {
 		return err
@@ -104,6 +121,14 @@ func remove() error {
 
 // IsEnabled 查询当前是否已注册开机启动（返回命令行值）。
 func IsEnabled() (string, bool, error) {
+	value, enabled, err := queryValue(valueName)
+	if err != nil || enabled {
+		return value, enabled, err
+	}
+	return queryValue(legacyValueName)
+}
+
+func queryValue(valueName string) (string, bool, error) {
 	subKey, err := syscall.UTF16PtrFromString(runKeyPath)
 	if err != nil {
 		return "", false, err

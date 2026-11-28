@@ -37,6 +37,7 @@ const (
 )
 
 // WindowClassName 供 singleinstance 查找现有实例窗口。
+// 窗口类名保持稳定，供不同版本之间唤醒已有实例。
 const WindowClassName = "MimoVoiceTrayWindow"
 
 // WakeMessage 供 singleinstance 发送唤醒消息。
@@ -128,7 +129,7 @@ func New(settings func(), cancel context.CancelFunc) *Tray {
 // SetStatus 更新托盘提示文本（线程安全，延迟到消息线程生效）。
 func (t *Tray) SetStatus(status string) {
 	t.mu.Lock()
-	setUTF16(t.statusBuf[:], "MiMo Voice - "+status)
+	setUTF16(t.statusBuf[:], "随言 Suiyan - "+status)
 	t.statusDirty = true
 	hwnd := t.hwnd
 	t.mu.Unlock()
@@ -155,7 +156,7 @@ func (t *Tray) Run(ctx context.Context) error {
 	defer runtime.UnlockOSThread()
 	instance, _, _ := getModuleHandle.Call(0)
 	className, _ := syscall.UTF16PtrFromString(WindowClassName)
-	windowName, _ := syscall.UTF16PtrFromString("MiMo Voice")
+	windowName, _ := syscall.UTF16PtrFromString("随言 Suiyan")
 	wndProc := syscall.NewCallback(t.windowProc)
 	wc := wndClassEx{Size: uint32(unsafe.Sizeof(wndClassEx{})), WndProc: wndProc, Instance: instance, ClassName: className}
 	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&wc))); atom == 0 {
@@ -170,7 +171,7 @@ func (t *Tray) Run(ctx context.Context) error {
 	t.mu.Unlock()
 	icon, _, _ := loadIcon.Call(0, idiApplication)
 	t.nid = notifyIconData{Size: uint32(unsafe.Sizeof(notifyIconData{})), Wnd: hwnd, ID: 1, Flags: nifMessage | nifIcon | nifTip, CallbackMessage: wmTray, Icon: icon}
-	setUTF16(t.nid.Tip[:], "MiMo Voice - 启动中")
+	setUTF16(t.nid.Tip[:], "随言 Suiyan - 启动中")
 	if ok, _, err := shellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid))); ok == 0 {
 		return fmt.Errorf("Shell_NotifyIcon add failed: %w", err)
 	}

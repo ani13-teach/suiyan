@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"mimo-voice/applog"
-	"mimo-voice/config"
+	"suiyan/applog"
+	"suiyan/config"
 )
 
 type Client struct {

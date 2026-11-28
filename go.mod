@@ -1,4 +1,4 @@
-module mimo-voice
+module suiyan
 
 go 1.26.5
 

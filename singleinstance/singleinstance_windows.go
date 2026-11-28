@@ -60,6 +60,7 @@ func Acquire() (*Instance, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 沿用实例标识，与已安装的旧版共用重复启动检测。
 	name, err := syscall.UTF16PtrFromString("MimoVoice.SingleInstance." + key)
 	if err != nil {
 		return nil, err

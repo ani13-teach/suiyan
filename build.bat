@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions
 rem ============================================================
-rem  MiMo Voice build script (pure ASCII, no chcp needed)
+rem  Suiyan build script (pure ASCII, no chcp needed)
 rem
-rem  Builds mimo-voice.candidate.exe ONLY. The official
-rem  mimo-voice.exe is never touched by this script.
+rem  Builds suiyan.candidate.exe ONLY. The official
+rem  suiyan.exe is never touched by this script.
 rem
 rem  Usage:
 rem    build.bat
@@ -53,7 +53,7 @@ if errorlevel 1 goto fail
 
 echo [5/6] build candidate (CGO disabled, pure Go)
 set "CGO_ENABLED=0"
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o mimo-voice.candidate.exe .
+go build -trimpath -ldflags="-s -w -H=windowsgui" -o suiyan.candidate.exe .
 if errorlevel 1 goto fail
 
 echo [6/6] optional code signing
@@ -74,9 +74,9 @@ goto signthumb
 
 :signpfx
 if defined MIMO_PFX_PASSWORD (
-    signtool sign /f "%MIMO_PFX%" /p "%MIMO_PFX_PASSWORD%" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /v mimo-voice.candidate.exe
+    signtool sign /f "%MIMO_PFX%" /p "%MIMO_PFX_PASSWORD%" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /v suiyan.candidate.exe
 ) else (
-    signtool sign /f "%MIMO_PFX%" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /v mimo-voice.candidate.exe
+    signtool sign /f "%MIMO_PFX%" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /v suiyan.candidate.exe
 )
 if errorlevel 1 goto signfail
 echo [OK] signed with PFX: %MIMO_PFX%
@@ -84,7 +84,7 @@ set "SIGNED=1"
 goto done
 
 :signthumb
-signtool sign /sha1 "%MIMO_CERT_THUMBPRINT%" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /v mimo-voice.candidate.exe
+signtool sign /sha1 "%MIMO_CERT_THUMBPRINT%" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /v suiyan.candidate.exe
 if errorlevel 1 goto signfail
 echo [OK] signed with thumbprint: %MIMO_CERT_THUMBPRINT%
 set "SIGNED=1"
@@ -118,10 +118,10 @@ exit /b 1
 :done
 echo.
 if "%SIGNED%"=="1" (
-    echo Build complete: %SCRIPT_DIR%mimo-voice.candidate.exe SIGNED
+    echo Build complete: %SCRIPT_DIR%suiyan.candidate.exe SIGNED
 ) else (
-    echo Build complete: %SCRIPT_DIR%mimo-voice.candidate.exe UNSIGNED
+    echo Build complete: %SCRIPT_DIR%suiyan.candidate.exe UNSIGNED
 )
-echo Official mimo-voice.exe was NOT modified.
+echo Official suiyan.exe was NOT modified.
 endlocal
 exit /b 0

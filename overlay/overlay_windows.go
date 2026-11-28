@@ -173,7 +173,7 @@ func (w *Window) run(ctx context.Context, ready chan<- error) {
 		}
 	}
 	instance, _, _ := getModuleHandle.Call(0)
-	name, _ := syscall.UTF16PtrFromString(fmt.Sprintf("MimoVoiceRecordingOverlay%d", classCounter.Add(1)))
+	name, _ := syscall.UTF16PtrFromString(fmt.Sprintf("SuiyanRecordingOverlay%d", classCounter.Add(1)))
 	wc := windowClass{Size: uint32(unsafe.Sizeof(windowClass{})), WndProc: syscall.NewCallback(w.windowProc), Instance: instance, ClassName: name}
 	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&wc))); atom == 0 {
 		ready <- fmt.Errorf("register recording overlay: %w", err)
