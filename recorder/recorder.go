@@ -49,6 +49,7 @@ type Recorder struct {
 	detail     string
 	recording  bool
 	startMark  uint64
+	stream     *PCMStream
 	closed     bool
 	supervised bool
 	stateCb    func(State)
@@ -124,6 +125,7 @@ func (r *Recorder) Start() error {
 		return fmt.Errorf("recorder already recording")
 	}
 	r.startMark = r.ring.Total()
+	r.stream = nil
 	r.recording = true
 	return nil
 }
@@ -139,6 +141,9 @@ func (r *Recorder) Stop() ([]byte, error) {
 	if !r.recording {
 		return nil, fmt.Errorf("recorder is not recording")
 	}
+	if r.stream != nil {
+		r.stream.finish(r.ring.Total())
+	}
 	pcm := r.ring.Snapshot(r.startMark)
 	r.recording = false
 	return wav(pcm, TargetSampleRate, TargetChannels, TargetBits), nil
@@ -152,6 +157,9 @@ func (r *Recorder) Close() {
 		return
 	}
 	r.closed = true
+	if r.stream != nil {
+		r.stream.finish(r.ring.Total())
+	}
 	r.cancel()
 	r.mu.Unlock()
 	r.wg.Wait()

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 )
 
@@ -21,6 +22,7 @@ const (
 	ChatCompletions     ProviderType = "chat_completions"
 	AudioTranscriptions ProviderType = "audio_transcriptions"
 	SyncTranscribe      ProviderType = "sync_transcribe"
+	TencentRealtime     ProviderType = "tencent_realtime"
 )
 
 // 数值上限。MaxRecordSecLimit 为 60s：环形缓冲容量为 120s
@@ -34,11 +36,15 @@ const (
 )
 
 type Provider struct {
-	Name    string       `json:"name"`
-	Type    ProviderType `json:"type"`
-	BaseURL string       `json:"base_url"`
-	APIKey  string       `json:"api_key"`
-	Model   string       `json:"model"`
+	Name      string       `json:"name"`
+	Type      ProviderType `json:"type"`
+	BaseURL   string       `json:"base_url"`
+	APIKey    string       `json:"api_key"`
+	Model     string       `json:"model"`
+	AppID     string       `json:"app_id,omitempty"`
+	SecretID  string       `json:"secret_id,omitempty"`
+	SecretKey string       `json:"secret_key,omitempty"`
+	Hotwords  string       `json:"hotwords,omitempty"`
 }
 
 type Config struct {
@@ -75,6 +81,12 @@ func Default() Config {
 				Type:    SyncTranscribe,
 				BaseURL: "https://tokenhub.tencentmaas.com/v1",
 				Model:   "hy-asr-3.0-preview",
+			},
+			{
+				Name:    "tencent_realtime",
+				Type:    TencentRealtime,
+				BaseURL: "wss://asr.cloud.tencent.com/asr/v2/",
+				Model:   "Hy-ASR-3.0-preview",
 			},
 		},
 	}
@@ -150,6 +162,18 @@ func (s *Store) Get() Config {
 }
 
 func (s *Store) Set(c Config) error {
+	c = clone(c)
+	for i := range c.Providers {
+		p := &c.Providers[i]
+		if p.Type != TencentRealtime {
+			continue
+		}
+		list, err := TencentHotwordList(p.Hotwords)
+		if err != nil {
+			return err
+		}
+		p.Hotwords = strings.ReplaceAll(list, ",", "\n")
+	}
 	c.Normalize()
 	// 事务式：整个“写盘 → 提交内存”过程持写锁串行化。
 	// 并发 PUT 不会交错（前一个 PUT 的写入/提交不会被后一个插入中间态），

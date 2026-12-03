@@ -28,6 +28,9 @@ func NewClient() *Client {
 }
 
 func (c *Client) Transcribe(ctx context.Context, p config.Provider, audio []byte, mimeType, language string) (string, error) {
+	if p.Type == config.TencentRealtime {
+		return "", fmt.Errorf("腾讯实时识别需要流式录音")
+	}
 	if len(audio) == 0 {
 		return "", fmt.Errorf("audio is empty")
 	}

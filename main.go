@@ -257,6 +257,13 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 	mode := recIdle
 	var timer *time.Timer
 	var timerC <-chan time.Time
+	var liveCancel context.CancelFunc
+	var liveDone <-chan realtimeOutcome
+	defer func() {
+		if liveCancel != nil {
+			liveCancel()
+		}
+	}()
 	stopTimer := func() {
 		if timer != nil {
 			timer.Stop()
@@ -269,6 +276,27 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 		case <-ctx.Done():
 			stopTimer()
 			return
+		case result := <-liveDone:
+			liveCancel()
+			liveCancel, liveDone = nil, nil
+			if mode == recRecording {
+				_, _ = rec.Stop()
+				mode = recIdle
+				stopTimer()
+				if recordingUI != nil {
+					recordingUI.Hide()
+				}
+			}
+			if result.err != nil {
+				status.SetStatus("实时识别失败")
+				log.Printf("realtime ASR: %v", result.err)
+				beep(220, 120)
+			} else if result.characters == 0 {
+				status.SetStatus("未识别到文字")
+			} else {
+				status.SetStatus(fmt.Sprintf("完成（%d 字）", result.characters))
+				beep(1500, 90)
+			}
 		case <-timerC:
 			// 达到最长录音时限，强制结束
 			if mode == recRecording {
@@ -278,12 +306,29 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 					recordingUI.Hide()
 				}
 				audio, stopErr := rec.Stop()
-				go transcribe(audio, stopErr, client, store, status)
+				if liveDone != nil {
+					status.SetStatus("等待实时识别结果")
+				} else {
+					go transcribe(audio, stopErr, client, store, status)
+				}
 			}
 		case event := <-events:
 			if event.Down {
-				if mode != recIdle {
+				if mode != recIdle || liveDone != nil {
 					continue
+				}
+				cfg := store.Get()
+				provider, providerErr := cfg.ActiveProvider()
+				if providerErr != nil {
+					status.SetStatus("请配置供应商")
+					continue
+				}
+				if provider.Type == config.TencentRealtime {
+					if err := asr.ValidateTencentProvider(provider); err != nil {
+						status.SetStatus(err.Error())
+						beep(220, 120)
+						continue
+					}
 				}
 				if !rec.Ready() {
 					status.SetStatus("设备准备中")
@@ -297,6 +342,16 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 					continue
 				}
 				mode = recRecording
+				if provider.Type == config.TencentRealtime {
+					stream, err := rec.Stream()
+					if err != nil {
+						_, _ = rec.Stop()
+						mode = recIdle
+						status.SetStatus("实时录音启动失败")
+						continue
+					}
+					liveCancel, liveDone = startRealtimeInput(ctx, provider, stream.Next)
+				}
 				stopTimer()
 				delay := time.Duration(store.Get().MaxRecordSec) * time.Second
 				timer = time.NewTimer(delay)
@@ -318,7 +373,11 @@ func runInputLoop(ctx context.Context, rec *recorder.Recorder, store *config.Sto
 				recordingUI.Hide()
 			}
 			audio, stopErr := rec.Stop()
-			go transcribe(audio, stopErr, client, store, status)
+			if liveDone != nil {
+				status.SetStatus("等待实时识别结果")
+			} else {
+				go transcribe(audio, stopErr, client, store, status)
+			}
 		}
 	}
 }

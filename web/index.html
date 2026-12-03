@@ -22,6 +22,7 @@
       accent-color: var(--accent);
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body { margin: 0; }
     header { background: white; border-bottom: 1px solid var(--line); padding: 20px 0; }
     .brand { width: min(760px, calc(100% - 32px)); margin: auto; display: flex; align-items: center; gap: 12px; }
@@ -32,24 +33,28 @@
     h2 { font-size: 16px; margin: 0 0 16px; letter-spacing: 0; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
-    input, select { width: 100%; min-height: 38px; border: 1px solid #b9c7d9; border-radius: 5px; padding: 8px 10px; background: white; color: var(--text); font: inherit; }
-    input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 1px; }
+    input, select, textarea { width: 100%; min-height: 38px; border: 1px solid #b9c7d9; border-radius: 5px; padding: 8px 10px; background: white; color: var(--text); font: inherit; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 1px; }
     input:disabled { color: #64748b; background: #f1f5f9; }
     .check-label { display: flex; align-items: flex-start; gap: 8px; line-height: 20px; }
     .check-label input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0; padding: 0; }
+    textarea { resize: vertical; min-height: 132px; line-height: 1.6; }
+    .field-help { font-size: 12px; line-height: 1.6; color: var(--muted); }
     .full { grid-column: 1 / -1; }
     .actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
     .section-heading { margin-bottom: 16px; }
     .section-heading h2 { margin: 0; }
     button { min-height: 38px; border: 0; border-radius: 5px; padding: 8px 16px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    #save { background: var(--accent); color: white; margin-left: auto; }
+    #save { background: var(--accent); color: white; margin-left: auto; flex-shrink: 0; }
     #save:hover { background: var(--accent-hover); }
     #add { background: var(--accent-soft); color: var(--accent-hover); }
     #add:hover { background: #dbeafe; }
+    #save:disabled { opacity: .65; cursor: wait; }
     #delete { background: transparent; color: #a52a2a; padding-inline: 8px; }
     #delete:hover { background: #fef2f2; }
     #status { font-size: 13px; color: #19733d; min-height: 20px; overflow-wrap: anywhere; }
+    #status[data-error="true"] { color: #a52a2a; }
     @media (max-width: 580px) { .grid { grid-template-columns: 1fr; } .full { grid-column: auto; } main { margin-top: 16px; } }
   </style>
 </head>
@@ -78,10 +83,14 @@
     <div class="actions section-heading"><h2>供应商</h2><div><button id="delete" type="button">删除</button><button id="add" type="button">新增供应商</button></div></div>
     <div class="grid">
       <label>名称<input id="name" autocomplete="off"></label>
-      <label>协议<select id="type"><option value="chat_completions">Chat Completions（MiMo）</option><option value="audio_transcriptions">Audio Transcriptions（Whisper 兼容）</option><option value="sync_transcribe">Sync Transcribe（腾讯混元 Hy ASR）</option></select></label>
+      <label>协议<select id="type"><option value="chat_completions">Chat Completions（MiMo）</option><option value="audio_transcriptions">Audio Transcriptions（Whisper 兼容）</option><option value="sync_transcribe">Sync Transcribe（腾讯混元 Hy ASR）</option><option value="tencent_realtime">腾讯云实时（HY3ASR）</option></select></label>
       <label class="full">Base URL<input id="baseUrl" placeholder="https://api.example.com/v1" spellcheck="false"></label>
-      <label class="full">API Key<input id="apiKey" type="password" autocomplete="off"></label>
+      <label class="full" id="apiKeyField">API Key<input id="apiKey" type="password" autocomplete="off"></label>
+      <label class="full" data-tencent hidden>AppId<input id="appId" autocomplete="off" inputmode="numeric"></label>
+      <label class="full" data-tencent hidden>SecretId<input id="secretId" autocomplete="off" spellcheck="false"></label>
+      <label class="full" data-tencent hidden>SecretKey<input id="secretKey" type="password" autocomplete="off"></label>
       <label class="full">模型<input id="model" autocomplete="off"></label>
+      <label class="full" data-tencent hidden>语音输入热词<textarea id="hotwords" rows="5" placeholder="腾讯云&#10;光模块|10&#10;ASR" spellcheck="false" aria-label="语音输入热词" aria-describedby="hotwordsHelp"></textarea><span id="hotwordsHelp" class="field-help">每行一个词，也可用中英文逗号分隔，最多 100 个。留空关闭，默认权重 5；可用“腾讯云|10”指定 1–11 的权重。每词只支持文字和数字，最多 30 个字符，其中汉字最多 10 个。</span></label>
     </div>
   </section>
   <div class="actions"><span id="status" role="status" aria-live="polite"></span><button id="save" type="button">保存设置</button></div>
@@ -89,42 +98,70 @@
 <script>
 let cfg;
 const $ = id => document.getElementById(id);
-const fields = ['name','type','baseUrl','apiKey','model'];
-function currentIndex() { return Math.max(0, cfg.providers.findIndex(p => p.name === $('active').value)); }
+let selectedIndex = 0;
+function showStatus(message, error = false) {
+  $('status').textContent = message;
+  $('status').dataset.error = String(error);
+}
+function showProtocol() {
+  const realtime = $('type').value === 'tencent_realtime';
+  $('apiKeyField').hidden = realtime;
+  document.querySelectorAll('[data-tencent]').forEach(el => el.hidden = !realtime);
+}
+$('type').onchange = () => {
+  if ($('type').value === 'tencent_realtime') {
+    $('baseUrl').value = 'wss://asr.cloud.tencent.com/asr/v2/';
+    $('model').value = 'Hy-ASR-3.0-preview';
+  }
+  showProtocol();
+};
+function currentIndex() { return selectedIndex; }
 function syncProvider() {
   if (!cfg.providers.length) return;
   const p = cfg.providers[currentIndex()];
-  $('name').value = p.name; $('type').value = p.type; $('baseUrl').value = p.base_url; $('apiKey').value = p.api_key; $('model').value = p.model;
+  $('name').value = p.name; $('type').value = p.type; $('baseUrl').value = p.base_url; $('apiKey').value = p.api_key || ''; $('model').value = p.model;
+  $('appId').value = p.app_id || ''; $('secretId').value = p.secret_id || ''; $('secretKey').value = p.secret_key || ''; $('hotwords').value = p.hotwords || ''; showProtocol();
 }
 function readProvider() {
   if (!cfg.providers.length) return;
-  cfg.providers[currentIndex()] = { name: $('name').value.trim(), type: $('type').value, base_url: $('baseUrl').value.trim().replace(/\/$/, ''), api_key: $('apiKey').value.trim(), model: $('model').value.trim() };
+  cfg.providers[currentIndex()] = { name: $('name').value.trim(), type: $('type').value, base_url: $('baseUrl').value.trim().replace(/\/$/, ''), api_key: $('apiKey').value.trim(), model: $('model').value.trim(), app_id: $('appId').value.trim(), secret_id: $('secretId').value.trim(), secret_key: $('secretKey').value.trim(), hotwords: $('hotwords').value };
 }
 function refreshActive(selected) {
   $('active').replaceChildren(...cfg.providers.map(p => new Option(p.name, p.name)));
   $('active').value = selected || cfg.active_provider || cfg.providers[0]?.name || '';
+  selectedIndex = Math.max(0, cfg.providers.findIndex(p => p.name === $('active').value));
 }
-$('active').onchange = () => { syncProvider(); };
+$('active').onchange = () => {
+  const selected = $('active').value; readProvider(); refreshActive(selected); syncProvider();
+};
 $('add').onclick = () => {
   readProvider();
   let n = 1, name = 'provider'; while (cfg.providers.some(p => p.name === name)) name = 'provider-' + n++;
   cfg.providers.push({name, type:'chat_completions', base_url:'', api_key:'', model:''}); refreshActive(name); syncProvider();
 };
 $('delete').onclick = () => {
-  if (cfg.providers.length <= 1) { $('status').textContent = '至少保留一个供应商'; return; }
+  if (cfg.providers.length <= 1) { showStatus('至少保留一个供应商', true); return; }
   const i = currentIndex(); cfg.providers.splice(i, 1); refreshActive(cfg.providers[0].name); syncProvider();
 };
 $('save').onclick = async () => {
-  readProvider(); cfg.max_record_sec = Number($('maxRecord').value); cfg.language = $('language').value; cfg.active_provider = $('active').value; cfg.start_with_windows = $('startWithWindows').checked; cfg.startup_delay_sec = Number($('startupDelay').value); cfg.log_max_mb = Number($('logMaxMB').value); cfg.log_max_files = Number($('logMaxFiles').value);
+  readProvider(); cfg.max_record_sec = Number($('maxRecord').value); cfg.language = $('language').value; cfg.active_provider = cfg.providers[currentIndex()].name; cfg.start_with_windows = $('startWithWindows').checked; cfg.startup_delay_sec = Number($('startupDelay').value); cfg.log_max_mb = Number($('logMaxMB').value); cfg.log_max_files = Number($('logMaxFiles').value);
   const names = new Set(cfg.providers.map(p => p.name));
-  if (names.size !== cfg.providers.length || cfg.providers.some(p => !p.name || !p.base_url || !p.model)) { $('status').textContent = '名称不能重复，名称、Base URL 和模型不能为空'; return; }
-  const response = await fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg)});
-  $('status').textContent = response.ok ? '已保存，立即生效' : '保存失败：' + await response.text();
-  if (response.ok) { refreshActive(cfg.active_provider); }
+  if (names.size !== cfg.providers.length || cfg.providers.some(p => !p.name || !p.base_url || !p.model)) { showStatus('名称不能重复，名称、Base URL 和模型不能为空', true); return; }
+  $('save').disabled = true;
+  showStatus('正在保存…');
+  try {
+    const response = await fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cfg)});
+    showStatus(response.ok ? '已保存' : '保存失败：' + (await response.text()).trim(), !response.ok);
+    if (response.ok) { refreshActive(cfg.active_provider); }
+  } catch {
+    showStatus('保存失败，请检查程序是否仍在运行后重试', true);
+  } finally {
+    $('save').disabled = false;
+  }
 };
 (async () => {
   cfg = await fetch('/api/config').then(r => r.json()); $('maxRecord').value = cfg.max_record_sec; $('language').value = cfg.language; $('startWithWindows').checked = !!cfg.start_with_windows; $('startupDelay').value = cfg.startup_delay_sec; $('logMaxMB').value = cfg.log_max_mb; $('logMaxFiles').value = cfg.log_max_files; refreshActive(); syncProvider();
-})().catch(e => $('status').textContent = '加载失败：' + e.message);
+})().catch(e => showStatus('加载失败：' + e.message, true));
 </script>
 </body>
 </html>
