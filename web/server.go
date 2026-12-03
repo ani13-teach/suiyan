@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"time"
 
+	"suiyan/brand"
 	"suiyan/config"
 )
 
@@ -38,7 +39,9 @@ func (s *Server) Start() error {
 	}
 	s.url = "http://" + listener.Addr().String()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", s.index)
+	mux.HandleFunc("GET /{$}", s.index)
+	mux.HandleFunc("GET /icon.png", s.icon)
+	mux.HandleFunc("GET /favicon.ico", s.favicon)
 	mux.HandleFunc("GET /api/config", s.getConfig)
 	mux.HandleFunc("PUT /api/config", s.putConfig)
 	s.http = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -71,6 +74,16 @@ func (s *Server) Close(ctx context.Context) error {
 func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(indexHTML)
+}
+
+func (s *Server) icon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(brand.PNG)
+}
+
+func (s *Server) favicon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/x-icon")
+	_, _ = w.Write(brand.ICO)
 }
 
 func (s *Server) getConfig(w http.ResponseWriter, _ *http.Request) {

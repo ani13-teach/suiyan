@@ -1,9 +1,16 @@
 package web
 
 import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"suiyan/brand"
+	"suiyan/config"
 )
 
 func TestSettingsPageBranding(t *testing.T) {
@@ -16,12 +23,54 @@ func TestSettingsPageBranding(t *testing.T) {
 		t.Fatalf("content type = %q", got)
 	}
 	body := response.Body.String()
-	for _, want := range []string{"<title>随言 Suiyan 设置</title>", "<h1>随言 Suiyan 设置</h1>"} {
+	for _, want := range []string{"<title>随言 Suiyan 设置</title>", "<h1>随言 Suiyan 设置</h1>", `src="/icon.png"`, `href="/favicon.ico"`, "--accent: #2563eb;"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}
 	}
 	if strings.Contains(body, "MiMo Voice") {
 		t.Error("settings page contains the old product name")
+	}
+}
+
+func TestBrandAssetRoutes(t *testing.T) {
+	server := New(config.DefaultStore(""), nil)
+	if err := server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Close(context.Background()) })
+	for _, tc := range []struct {
+		path string
+		kind string
+		body []byte
+	}{
+		{"/icon.png", "image/png", brand.PNG},
+		{"/favicon.ico", "image/x-icon", brand.ICO},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			response, err := http.Get(server.URL() + tc.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			body, err := io.ReadAll(response.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != tc.kind {
+				t.Fatalf("response: status %d, type %q", response.StatusCode, response.Header.Get("Content-Type"))
+			}
+			if !bytes.Equal(body, tc.body) {
+				t.Error("asset response differs from embedded brand asset")
+			}
+		})
+	}
+	response, err := http.Get(server.URL() + "/missing.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown asset status = %d", response.StatusCode)
 	}
 }

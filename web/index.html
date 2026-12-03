@@ -4,31 +4,57 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>随言 Suiyan 设置</title>
+  <meta name="theme-color" content="#2563eb">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <style>
-    :root { color-scheme: light; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #17202a; background: #eef1f4; }
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --focus: #bfdbfe;
+      --text: #172338;
+      --muted: #475569;
+      --line: #dce4f0;
+      color: var(--text);
+      background: #f4f7fc;
+      accent-color: var(--accent);
+    }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    header { background: #18252f; color: white; padding: 18px 24px; }
-    header h1 { margin: 0; font-size: 20px; letter-spacing: 0; }
-    main { width: min(760px, calc(100% - 32px)); margin: 28px auto; }
-    section { background: white; border: 1px solid #d8dee4; border-radius: 8px; margin-bottom: 18px; padding: 20px; }
+    header { background: white; border-bottom: 1px solid var(--line); padding: 20px 0; }
+    .brand { width: min(760px, calc(100% - 32px)); margin: auto; display: flex; align-items: center; gap: 12px; }
+    .brand img { display: block; flex: none; }
+    header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0; }
+    main { width: min(760px, calc(100% - 32px)); margin: 24px auto; }
+    section { background: white; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 18px; padding: 20px; }
     h2 { font-size: 16px; margin: 0 0 16px; letter-spacing: 0; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    label { display: grid; gap: 6px; color: #46515a; font-size: 13px; }
-    input, select { width: 100%; min-height: 38px; border: 1px solid #bcc6ce; border-radius: 5px; padding: 8px 10px; background: white; color: #17202a; font: inherit; }
-    input:focus, select:focus { border-color: #087ea4; outline: 2px solid #b9e4f2; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+    input, select { width: 100%; min-height: 38px; border: 1px solid #b9c7d9; border-radius: 5px; padding: 8px 10px; background: white; color: var(--text); font: inherit; }
+    input:focus, select:focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 1px; }
+    input:disabled { color: #64748b; background: #f1f5f9; }
+    .check-label { display: flex; align-items: flex-start; gap: 8px; line-height: 20px; }
+    .check-label input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0; padding: 0; }
     .full { grid-column: 1 / -1; }
-    .actions { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-    button { min-height: 38px; border: 0; border-radius: 5px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
-    #save { background: #087ea4; color: white; }
-    #add { background: #e7ecef; color: #26343e; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+    .section-heading { margin-bottom: 16px; }
+    .section-heading h2 { margin: 0; }
+    button { min-height: 38px; border: 0; border-radius: 5px; padding: 8px 16px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #save { background: var(--accent); color: white; margin-left: auto; }
+    #save:hover { background: var(--accent-hover); }
+    #add { background: var(--accent-soft); color: var(--accent-hover); }
+    #add:hover { background: #dbeafe; }
     #delete { background: transparent; color: #a52a2a; padding-inline: 8px; }
-    #status { font-size: 13px; color: #19733d; min-height: 20px; }
+    #delete:hover { background: #fef2f2; }
+    #status { font-size: 13px; color: #19733d; min-height: 20px; overflow-wrap: anywhere; }
     @media (max-width: 580px) { .grid { grid-template-columns: 1fr; } .full { grid-column: auto; } main { margin-top: 16px; } }
   </style>
 </head>
 <body>
-<header><h1>随言 Suiyan 设置</h1></header>
+<header><div class="brand"><img src="/icon.png" alt="" width="44" height="44"><h1>随言 Suiyan 设置</h1></div></header>
 <main>
   <section>
     <h2>语音输入</h2>
@@ -42,14 +68,14 @@
   <section>
     <h2>开机启动</h2>
     <div class="grid">
-      <label class="full"><input id="startWithWindows" type="checkbox" style="width:auto;min-height:0;height:18px;margin-right:8px;vertical-align:middle">登录 Windows 后自动启动（写入当前用户 Run 项）</label>
+      <label class="full check-label"><input id="startWithWindows" type="checkbox">登录 Windows 后自动启动（写入当前用户 Run 项）</label>
       <label>启动延迟（秒，仅登录启动时生效）<input id="startupDelay" type="number" min="0" max="300"></label>
       <label>日志大小上限（MB）<input id="logMaxMB" type="number" min="1" max="100"></label>
       <label>日志保留份数<input id="logMaxFiles" type="number" min="1" max="20"></label>
     </div>
   </section>
   <section>
-    <div class="actions"><h2>供应商</h2><div><button id="delete" type="button">删除</button><button id="add" type="button">新增供应商</button></div></div>
+    <div class="actions section-heading"><h2>供应商</h2><div><button id="delete" type="button">删除</button><button id="add" type="button">新增供应商</button></div></div>
     <div class="grid">
       <label>名称<input id="name" autocomplete="off"></label>
       <label>协议<select id="type"><option value="chat_completions">Chat Completions（MiMo）</option><option value="audio_transcriptions">Audio Transcriptions（Whisper 兼容）</option><option value="sync_transcribe">Sync Transcribe（腾讯混元 Hy ASR）</option></select></label>
@@ -58,7 +84,7 @@
       <label class="full">模型<input id="model" autocomplete="off"></label>
     </div>
   </section>
-  <div class="actions"><span id="status"></span><button id="save" type="button">保存设置</button></div>
+  <div class="actions"><span id="status" role="status" aria-live="polite"></span><button id="save" type="button">保存设置</button></div>
 </main>
 <script>
 let cfg;

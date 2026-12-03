@@ -9,6 +9,8 @@ import (
 	"sync"
 	"syscall"
 	"unsafe"
+
+	"suiyan/brand"
 )
 
 const (
@@ -33,7 +35,8 @@ const (
 	tpmReturnCmd   = 0x0100
 	cmdSettings    = 1001
 	cmdExit        = 1002
-	idiApplication = 32512
+	smCXSmallIcon  = 49
+	smCYSmallIcon  = 50
 )
 
 // WindowClassName 供 singleinstance 查找现有实例窗口。
@@ -98,7 +101,9 @@ var (
 	getMessage          = user32.NewProc("GetMessageW")
 	translateMessage    = user32.NewProc("TranslateMessage")
 	dispatchMessage     = user32.NewProc("DispatchMessageW")
-	loadIcon            = user32.NewProc("LoadIconW")
+	createIcon          = user32.NewProc("CreateIconFromResourceEx")
+	destroyIcon         = user32.NewProc("DestroyIcon")
+	getSystemMetrics    = user32.NewProc("GetSystemMetrics")
 	createPopupMenu     = user32.NewProc("CreatePopupMenu")
 	appendMenu          = user32.NewProc("AppendMenuW")
 	trackPopupMenu      = user32.NewProc("TrackPopupMenu")
@@ -157,8 +162,13 @@ func (t *Tray) Run(ctx context.Context) error {
 	instance, _, _ := getModuleHandle.Call(0)
 	className, _ := syscall.UTF16PtrFromString(WindowClassName)
 	windowName, _ := syscall.UTF16PtrFromString("随言 Suiyan")
+	icon, err := loadBrandIcon()
+	if err != nil {
+		return err
+	}
+	defer destroyIcon.Call(icon)
 	wndProc := syscall.NewCallback(t.windowProc)
-	wc := wndClassEx{Size: uint32(unsafe.Sizeof(wndClassEx{})), WndProc: wndProc, Instance: instance, ClassName: className}
+	wc := wndClassEx{Size: uint32(unsafe.Sizeof(wndClassEx{})), WndProc: wndProc, Instance: instance, ClassName: className, Icon: icon, IconSmall: icon}
 	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&wc))); atom == 0 {
 		return fmt.Errorf("RegisterClassEx failed: %w", err)
 	}
@@ -169,7 +179,6 @@ func (t *Tray) Run(ctx context.Context) error {
 	t.mu.Lock()
 	t.hwnd = hwnd
 	t.mu.Unlock()
-	icon, _, _ := loadIcon.Call(0, idiApplication)
 	t.nid = notifyIconData{Size: uint32(unsafe.Sizeof(notifyIconData{})), Wnd: hwnd, ID: 1, Flags: nifMessage | nifIcon | nifTip, CallbackMessage: wmTray, Icon: icon}
 	setUTF16(t.nid.Tip[:], "随言 Suiyan - 启动中")
 	if ok, _, err := shellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&t.nid))); ok == 0 {
@@ -203,6 +212,24 @@ func (t *Tray) Run(ctx context.Context) error {
 		translateMessage.Call(uintptr(unsafe.Pointer(&m)))
 		dispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
 	}
+}
+
+func loadBrandIcon() (uintptr, error) {
+	width, _, _ := getSystemMetrics.Call(smCXSmallIcon)
+	height, _, _ := getSystemMetrics.Call(smCYSmallIcon)
+	if width == 0 || height == 0 {
+		width, height = 16, 16
+	}
+	data, err := brand.IconImage(int(width))
+	if err != nil {
+		return 0, err
+	}
+	icon, _, callErr := createIcon.Call(uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)), 1, 0x00030000, width, height, 0)
+	runtime.KeepAlive(data)
+	if icon == 0 {
+		return 0, fmt.Errorf("CreateIconFromResourceEx failed: %w", callErr)
+	}
+	return icon, nil
 }
 
 func (t *Tray) windowProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
