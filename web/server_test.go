@@ -33,6 +33,20 @@ func TestSettingsPageBranding(t *testing.T) {
 	}
 }
 
+func TestSettingsPageWithoutActiveProviderSelector(t *testing.T) {
+	body := string(indexHTML)
+	for _, removed := range []string{"当前供应商", `id="active"`, `$('active')`} {
+		if strings.Contains(body, removed) {
+			t.Errorf("settings page still contains %q", removed)
+		}
+	}
+	for _, want := range []string{`id="name"`, `id="add"`, `id="delete"`, `cfg.active_provider = cfg.providers[currentIndex()].name`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("settings page missing provider configuration %q", want)
+		}
+	}
+}
+
 func TestBrandAssetRoutes(t *testing.T) {
 	server := New(config.DefaultStore(""), nil)
 	if err := server.Start(); err != nil {

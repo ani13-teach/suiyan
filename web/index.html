@@ -67,7 +67,6 @@
       <label>快捷键<input value="右 Alt（按住说话）" disabled></label>
       <label>最长录音秒数<input id="maxRecord" type="number" min="1" max="300"></label>
       <label>识别语言<select id="language"><option value="auto">自动</option><option value="zh">中文</option><option value="en">英文</option></select></label>
-      <label>当前供应商<select id="active"></select></label>
     </div>
   </section>
   <section>
@@ -127,13 +126,9 @@ function readProvider() {
   cfg.providers[currentIndex()] = { name: $('name').value.trim(), type: $('type').value, base_url: $('baseUrl').value.trim().replace(/\/$/, ''), api_key: $('apiKey').value.trim(), model: $('model').value.trim(), app_id: $('appId').value.trim(), secret_id: $('secretId').value.trim(), secret_key: $('secretKey').value.trim(), hotwords: $('hotwords').value };
 }
 function refreshActive(selected) {
-  $('active').replaceChildren(...cfg.providers.map(p => new Option(p.name, p.name)));
-  $('active').value = selected || cfg.active_provider || cfg.providers[0]?.name || '';
-  selectedIndex = Math.max(0, cfg.providers.findIndex(p => p.name === $('active').value));
+  const name = selected || cfg.active_provider || cfg.providers[0]?.name || '';
+  selectedIndex = Math.max(0, cfg.providers.findIndex(p => p.name === name));
 }
-$('active').onchange = () => {
-  const selected = $('active').value; readProvider(); refreshActive(selected); syncProvider();
-};
 $('add').onclick = () => {
   readProvider();
   let n = 1, name = 'provider'; while (cfg.providers.some(p => p.name === name)) name = 'provider-' + n++;
